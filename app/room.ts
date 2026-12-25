@@ -32,19 +32,35 @@ function apply(s:any,age:number){
 }
 function reset(){
  if(peer){local.getTracks().forEach(t=>{local.removeTrack(t);t.stop()});for(const id of ["camera","mic"]){$(id).classList.remove("on");$(id).lastChild.textContent=id==="camera"?"Камера":"Микрофон"}}
- pc?.close();pc=undefined;tracks={};ice=[];remote.getTracks().forEach(t=>remote.removeTrack(t));$('other').srcObject=null;peer='';queue.length=0
+ $('other').parentElement.querySelector('button')?.remove();pc?.close();pc=undefined;tracks={};ice=[];remote.getTracks().forEach(t=>remote.removeTrack(t));$('other').srcObject=null;peer='';queue.length=0
 }
-async function connect(){
- const c=pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]})
+async function connect(config:RTCConfiguration={iceServers:[{urls:'stun:stun.l.google.com:19302'}]}){
+ const c=pc=new RTCPeerConnection(config)
  if(leader)for(const kind of ['video','audio'] as const){
  const tr=c.addTransceiver(kind,{direction:'sendrecv'})
  tracks[kind]=tr.sender
  await tr.sender.replaceTrack(local.getTracks().find(t=>t.kind===kind)||null)
  }
- c.ontrack=e=>{remote.addTrack(e.track);$('other').srcObject=remote}
+ const video=$('other')
+ const resume=document.createElement('button')
+ resume.textContent='Включить видео и звук'
+ resume.style.cssText='position:absolute;z-index:2;max-width:95%'
+ async function playRemote(){
+ if(pc!==c)return
+ try{await video.play();resume.remove()}
+ catch{if(pc===c&&video.paused)video.parentElement.appendChild(resume)}
+ }
+ resume.onclick=playRemote
+ c.ontrack=e=>{
+ if(pc!==c)return
+ remote.addTrack(e.track)
+ if(video.srcObject!==remote)video.srcObject=remote
+ e.track.onunmute=playRemote
+ void playRemote()
+ }
  c.onicecandidate=e=>{if(e.candidate&&pc===c)send({ice:e.candidate.toJSON()})}
  c.onconnectionstatechange=()=>{if(c.connectionState==='failed')note('Камеры не соединились. Попробуйте другую сеть.')}
- if(leader){await c.setLocalDescription(await c.createOffer());send({desc:c.localDescription})}
+ if(leader){await c.setLocalDescription(await c.createOffer());send({desc:c.localDescription?.toJSON()})}
 }
 async function receive(m:any,age:number){
  if(m.text)chat(String(m.text),false)
@@ -52,7 +68,7 @@ async function receive(m:any,age:number){
  if(m.beat&&m.state&& !leader)apply(m.state,age)
  if(m.desc&&pc){
  await pc.setRemoteDescription(m.desc)
- if(m.desc.type==='offer'){for(const tr of pc.getTransceivers()){const kind=tr.receiver.track.kind;tr.direction='sendrecv';tracks[kind]=tr.sender;await tr.sender.replaceTrack(local.getTracks().find(t=>t.kind===kind)||null)};await pc.setLocalDescription(await pc.createAnswer());send({desc:pc.localDescription})}
+ if(m.desc.type==='offer'){for(const tr of pc.getTransceivers()){const kind=tr.receiver.track.kind;tr.direction='sendrecv';tracks[kind]=tr.sender;await tr.sender.replaceTrack(local.getTracks().find(t=>t.kind===kind)||null)};await pc.setLocalDescription(await pc.createAnswer());send({desc:pc.localDescription?.toJSON()})}
  for(const i of ice)await pc.addIceCandidate(i);ice=[]
  }
  if(m.ice){if(pc?.remoteDescription)await pc.addIceCandidate(m.ice);else ice.push(m.ice)}
@@ -98,7 +114,7 @@ for(const id of ['me','other']){
 }
 $('exit').onclick=()=>{local.getTracks().forEach(t=>t.stop());location.replace(location.pathname+'#'+crypto.randomUUID());location.reload()}
 $('invite').onclick=()=>{$('address').value=location.href;$('share').showModal()}
-$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(location.href);$('share').close();note('Ссылка скопирована')}catch{$('address').select()}}
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('address').value);$('share').close();note('Ссылка скопирована')}catch{$('address').select()}}
 document.querySelectorAll<HTMLElement>('.close').forEach(b=>b.onclick=()=>b.closest('dialog')!.close())
 $('options').onclick=()=>$('settings').showModal()
 $('add').onclick=$('change').onclick=()=>$('source').showModal()

@@ -20,7 +20,7 @@ function poll(){
  c.on('open',()=>{
  if(channel!==c)return
  connecting=false;peer=c.peer;status('Вдвоём')
- chain=chain.then(async()=>{await connect();if(leader)sync()}).catch(()=>note('Не удалось подключить камеры'))
+ chain=chain.then(async()=>{if(channel!==c)return;await connect(broker.options.config);if(leader)sync()}).catch(()=>note('Не удалось подключить камеры'))
  })
  function end(){
  if(channel!==c)return
