@@ -1,0 +1,48 @@
+function poll(){
+ const guest=/^#[a-f0-9-]{36}$/.test(location.hash)
+ leader=!guest
+ const id='watch-duo-'+(guest?user:key)
+ const broker=new Peer(id)
+ let channel:any, connecting=false
+ function status(t:string){
+ $('count').textContent=peer?'2':'1'
+ $('status').textContent=t
+ $('other').nextElementSibling.textContent=peer?'Собеседник':'Ожидаем гостя'
+ }
+ function attach(c:any){
+ if(channel){c.on('open',()=>c.close());return}
+ channel=c
+ let chain=Promise.resolve()
+ c.on('data',(m:any)=>{
+ if(c!==channel)return
+ chain=chain.then(()=>receive(m,0)).catch(()=>note('Ошибка связи'))
+ })
+ c.on('open',()=>{
+ if(channel!==c)return
+ connecting=false;peer=c.peer;status('Вдвоём')
+ chain=chain.then(async()=>{await connect();if(leader)sync()}).catch(()=>note('Не удалось подключить камеры'))
+ })
+ function end(){
+ if(channel!==c)return
+ channel=null;connecting=false;reset();status(leader?'Ждём гостя':'Связь прервана')
+ }
+ c.on('close',end);c.on('error',end)
+ setTimeout(()=>{if(!c.open){end();c.close()}},14000)
+ }
+ function join(){
+ if(dead||channel||connecting||!broker.open)return
+ if(leader){status('Ждём гостя');return}
+ connecting=true;status('Подключение…');attach(broker.connect('watch-duo-'+key,{reliable:true}))
+ }
+ broker.on('open',join)
+ broker.on('connection',(c:any)=>{if(leader)attach(c);else c.close()})
+ broker.on('error',()=>{if(!peer)status('Нет связи с комнатой')})
+ broker.on('disconnected',()=>{if(!peer)status('Нет связи с сервером')})
+ const timer=setInterval(()=>{
+ if(dead){clearInterval(timer);broker.destroy();return}
+ if(broker.disconnected&&!broker.destroyed)broker.reconnect()
+ if(!peer)join()
+ if(peer&&leader&&source)send({beat:true,state:state()})
+ },2000)
+ transmit=(m:any)=>{if(channel?.open)channel.send(m)}
+}
