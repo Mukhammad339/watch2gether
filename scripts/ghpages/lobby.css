@@ -1,0 +1,14 @@
+#lobby{width:min(440px,92%);margin:7vh auto;background:#191a26;border:1px solid #343443;border-radius:26px;overflow:hidden;text-align:center}
+.sky{padding:42px 24px 24px;background:linear-gradient(transparent,#191a26),url(./public/sky.svg) center/cover}
+.sky h1{font-size:28px;margin:12px 0}
+.sky p{line-height:1.55;color:#e3def6;margin:auto;max-width:290px}
+.actions{padding:0 24px 26px}
+#lobby form{display:grid;border-top:1px solid #393948;margin-top:24px;padding-top:22px;text-align:left;grid-template-columns:100%}
+#lobby input,#lobby button{width:100%;font-size:16px;min-height:48px}
+#lobby input{border:1px solid #48485c}
+#lobby [role=alert]{color:#ffabb9}
+#status:before{background:#ffbf62;flex:none}
+#status[data-ready=yes]:before{background:#61deba}
+#retry{font-size:13px;padding:8px}
+#roomCode{font-size:25px;letter-spacing:3px;color:#c9b3ff;overflow-wrap:anywhere}
+button:disabled{opacity:.5;cursor:default}

@@ -1,0 +1,26 @@
+import {useState} from 'react'
+const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+function Lobby(){
+ const [error,setError]=useState(location.hash?'Проверьте ссылку приглашения':'')
+ function create(){
+  const code=Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>alphabet[n%32]).join('')
+  history.replaceState({host:code},'','#'+code)
+  location.reload()
+ }
+ function join(e:any){
+  e.preventDefault()
+  const key=parseCode(e.currentTarget.elements.code.value)
+  if(!key)return setError('Введите 8 символов кода или ссылку приглашения')
+  history.replaceState(null,'','#'+key)
+  location.reload()
+ }
+ return <><header><strong><i><Play fill="currentColor"/></i>Watch<span>2</span>Gether</strong></header>
+ <div id="lobby"><div className="sky"><Film/><h1>Кинозал на двоих</h1><p>Смотрите вместе, общайтесь в чате и по видеосвязи.</p></div>
+ <div className="actions"><button className="purple" onClick={create}><Plus/>Создать комнату</button>
+ <form onSubmit={join}><label htmlFor="code">Есть приглашение?</label>
+ <input id="code" name="code" placeholder="Код комнаты или ссылка" autoComplete="off" required/>
+ {error&&<div role="alert">{error}</div>}
+ <button>Войти в комнату</button></form></div></div></>
+}
+addEventListener('hashchange',()=>location.reload())
+createRoot(document.getElementById('root')!).render(parseCode(location.hash)?<Page/>:<Lobby/>)
