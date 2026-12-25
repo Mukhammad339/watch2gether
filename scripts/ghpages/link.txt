@@ -5,7 +5,7 @@ function poll(){
  $('retry').onclick=()=>location.reload()
  let failed=false
  function fail(message:string){
- if(peer)return
+ if(peer||direct||failed)return
  failed=true
  status(message)
  }
@@ -15,7 +15,7 @@ function poll(){
  const broker=new Peer(id)
  let channel:any, connecting=false
  function status(t:string){
- $('count').textContent=peer?'2':'1'
+ $('direct').hidden=!!peer; $('count').textContent=peer?'2':'1'
  $('status').textContent=t
  $('status').dataset.ready=peer||(!guest&&broker.open&&!failed)?'yes':'no'
  $('invite').disabled=guest||!broker.open||!!peer||failed
@@ -37,26 +37,26 @@ function poll(){
  })
  function end(){
  if(channel!==c)return
- channel=null;connecting=false;reset();if(leader)status('Ждём гостя');else fail('Связь прервана')
+ channel=null;connecting=false;reset();if(leader)status('Код · '+key);else fail('Связь прервана')
  }
  c.on('close',end);c.on('error',end)
- setTimeout(()=>{if(!c.open&&channel===c){end();c.close()}},14000)
+ setTimeout(()=>{if(!c.open&&channel===c){fail('Не удалось связать устройства');end();c.close()}},14000)
  }
  function join(){
- if(dead||channel||connecting||!broker.open)return
+ if(direct||dead||channel||connecting||!broker.open)return
  if(leader){status('Код · '+key);return}
  if(failed)return;connecting=true;status('Подключение…');attach(broker.connect('watch-duo-'+key,{reliable:true}))
  }
  status(guest?'Ищем комнату…':'Создаём комнату…')
- setTimeout(()=>{if(!dead&&!broker.open&&!failed)fail('Сервер не отвечает')},12000)
- broker.on('open',()=>{failed=false;join()})
- broker.on('connection',(c:any)=>{if(leader)attach(c);else c.close()})
+ setTimeout(()=>{if(!direct&&!dead&&!broker.open&&!failed)fail('Сервер не отвечает')},12000)
+ broker.on('open',()=>{if(direct)return;failed=false;join()})
+ broker.on('connection',(c:any)=>{if(!direct&&leader)attach(c);else c.close()})
  broker.on('error',(err:any)=>fail(err.type==='peer-unavailable'?'Комната не найдена. Проверьте код':err.type==='unavailable-id'?'Код уже занят. Создайте другую комнату':'Ошибка подключения к серверу'))
- broker.on('disconnected',()=>fail('Нет связи с сервером'))
+ broker.on('disconnected',()=>setTimeout(()=>{if(!broker.open)fail('Сервер PeerJS недоступен')},250))
  const timer=setInterval(()=>{
  if(dead){clearInterval(timer);broker.destroy();return}
- if(broker.disconnected&&!broker.destroyed)broker.reconnect()
- if(!peer&&!failed)join()
+ if(!direct&&broker.disconnected&&!broker.destroyed)broker.reconnect()
+ if(!direct&&!peer&&!failed)join()
  if(peer&&leader&&source)send({beat:true,state:state()})
  },2000)
  transmit=(m:any)=>{if(channel?.open)channel.send(m)}

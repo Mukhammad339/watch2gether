@@ -15,3 +15,6 @@
 #retry{font-size:13px;padding:8px}
 #roomCode{font-size:25px;letter-spacing:3px;color:#c9b3ff;overflow-wrap:anywhere}
 button:disabled{opacity:.5;cursor:default}
+#directDialog button{width:100%;margin-bottom:12px}
+#direct{font-size:13px;padding:8px}
+main>section>.row:first-child{flex-wrap:wrap}

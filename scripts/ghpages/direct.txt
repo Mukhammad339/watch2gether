@@ -1,0 +1,76 @@
+ let direct:RTCPeerConnection|undefined
+ const dialog=$('directDialog')
+ $('direct').onclick=()=>{
+ if(direct){dialog.showModal();return}
+ if(peer)return
+ direct=new RTCPeerConnection(broker.options.config)
+ const old=channel
+ channel=null
+ old?.close()
+ broker.destroy()
+ failed=false
+ status('Прямое соединение')
+ $('invite').hidden=true
+ dialog.showModal()
+ const rtc=direct
+ const msg=$('directHint'),input=$('directIn'),out=$('directOut'),applyBtn=$('directApply')
+ function error(){
+ msg.textContent='Не удалось соединиться. Начните заново на обоих устройствах.'
+ failed=true
+ status('Нет прямой связи')
+ }
+ function bind(dc:RTCDataChannel){
+ let chain=Promise.resolve()
+ dc.onopen=()=>{
+ peer='direct';failed=false;dialog.close();status('Вдвоём')
+ transmit=(m:any)=>{if(dc.readyState==='open')dc.send(JSON.stringify(m))}
+ chain=chain.then(async()=>{await connect(broker.options.config);if(leader)sync()}).catch(()=>note('Ошибка камер'))
+ }
+ dc.onmessage=e=>{chain=chain.then(()=>receive(JSON.parse(e.data),0)).catch(()=>note('Ошибка связи'))}
+ dc.onclose=()=>{reset();error()}
+ }
+ rtc.onconnectionstatechange=()=>{if(rtc.connectionState==='failed')error()}
+ async function prepare(){
+ msg.textContent='Готовим ссылку…'
+ await rtc.setLocalDescription(leader?await rtc.createOffer():await rtc.createAnswer())
+ await new Promise<void>(resolve=>{
+ rtc.onicegatheringstatechange=()=>{if(rtc.iceGatheringState==='complete')resolve()}
+ if(rtc.iceGatheringState==='complete')resolve()
+ setTimeout(resolve,5500)
+ })
+ if(peer)return
+ const sdp=rtc.localDescription!.sdp
+ if(!sdp.includes('a=candidate:'))return error()
+ const token=btoa(sdp).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
+ out.value=location.href.split('#')[0]+'#'+key+(leader?'!offer!':'!answer!')+token
+ out.hidden=$('directCopy').hidden=false
+ input.hidden=applyBtn.hidden=!leader
+ msg.textContent=leader?'Отправьте ссылку гостю. Вставьте его ответ ниже, не закрывая эту вкладку.':'Отправьте ответ создателю. Он должен вставить его в исходной вкладке.'
+ $('directCopy').textContent=leader?'Скопировать приглашение':'Скопировать ответ'
+ }
+ $('directCopy').onclick=async()=>{
+ try{await navigator.clipboard.writeText(out.value);note('Скопировано');$('directCopy').textContent='Скопировано'}
+ catch{out.select()}
+ }
+ applyBtn.onclick=async()=>{
+ const [room,type,data]=input.value.trim().split('#').pop().split('!')
+ if(room!==key||type!==(leader?'answer':'offer')||!data||data.length>32000){
+ msg.textContent='Нужна полная ссылка для этой комнаты.';return
+ }
+ applyBtn.disabled=true
+ try{
+ await rtc.setRemoteDescription({type,sdp:atob(data.replaceAll('-','+').replaceAll('_','/'))})
+ input.hidden=applyBtn.hidden=true
+ if(guest)await prepare()
+ else msg.textContent='Соединяемся…'
+ setTimeout(()=>{if(!peer)error()},30000)
+ }catch{applyBtn.disabled=false;msg.textContent='Проверьте ссылку и повторите попытку.'}
+ }
+ if(leader){bind(rtc.createDataChannel('room'));prepare().catch(error)}
+ else{
+ rtc.ondatachannel=e=>bind(e.channel)
+ msg.textContent='Вставьте прямое приглашение от создателя комнаты.'
+ if(location.hash.includes('!offer!'))input.value=location.href
+ }
+ }
+ if(guest&&location.hash.includes('!offer!'))$('direct').click()

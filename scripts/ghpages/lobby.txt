@@ -11,7 +11,7 @@ function Lobby(){
   e.preventDefault()
   const key=parseCode(e.currentTarget.elements.code.value)
   if(!key)return setError('Введите 8 символов кода или ссылку приглашения')
-  history.replaceState(null,'','#'+key)
+  history.replaceState(null,'','#'+(e.currentTarget.elements.code.value.includes('!offer!')?e.currentTarget.elements.code.value.trim().split('#').pop():key))
   location.reload()
  }
  return <><header><strong><i><Play fill="currentColor"/></i>Watch<span>2</span>Gether</strong></header>
